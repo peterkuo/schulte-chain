@@ -25,8 +25,8 @@
 - 註：`webapp-kit/template` 尚未內建 `#otherApps` 連結，本專案已補上並同步更新專案內 `verify.mjs` 與 `history.mjs` 精確白名單（建議送共通規範評估是否回補範本）。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
-- Local 測試清單（`webapp-kit/webApps.html`）：已登記 `schulte-chain`（「舒爾特方格與無限接龍」），待發布後再刷新正式站連結。
-- GitHub 公開目錄（`webApps`）：待 GitHub `createRepository` 冷卻結束並完成建倉與 Pages 部署後，以 `publish-app.mjs schulte-chain --publish --queue` 投遞佇列。
+- Local 測試清單（`webapp-kit/webApps.html`）：已登記並刷新 `schulte-chain`（「舒爾特方格與無限接龍」）。
+- GitHub 公開目錄（`webApps`）：已透過 `publish-app.mjs schulte-chain --publish --queue` 原子投遞至 `directory_queue`（`id=22`、`version=v001`、`status=pending`、`url=https://peterkuo.github.io/schulte-chain/`），待 `webApps` 專屬窗口批次 `flush`。
 
 ## 本機預覽、測試、建置及發布指令
 - `node tools/icons.mjs`
@@ -36,11 +36,13 @@
 - `node tools/smoke.mjs`
 
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
-- 儲存庫：`peterkuo/schulte-chain`（公開，分支 `main`，Pages 來源 `main` 根目錄，待冷卻結束後建立）
+- 儲存庫：`peterkuo/schulte-chain`（公開，分支 `main`，Pages 來源 `main` 根目錄，已啟用 HTTPS 強制導向）
 - 正式網址：`https://peterkuo.github.io/schulte-chain/`
+- 首發提交：`c8150cf2e90a9883e884ce4d99dd0d0d6b89f327`（CI `Verify Web App` 與 `pages-build-deployment` 皆為 `completed / success`，deployment `8840495562` 狀態 `success`）
 
 ## 如何查核線上版本與本機待發布內容
 - 正式站檢查 `https://peterkuo.github.io/schulte-chain/version.js` 與頁首 `v001 · Beta by TaiOne`。
+- 註：本次發布當下，本機網路連線 `peterkuo.github.io`（`202.39.62.156:443`）逾時（連同 `webApps` 亦同），故僅以 GitHub Pages API / deployment status 與 CI 結果確認部署成功，尚未自本機完成 HTTP GET 內容複核；請於可連通 `github.io` 之裝置或網路補驗。
 
 ## 統計、搜尋驗證及索引狀態
 - GoatCounter 端點 `https://taione.goatcounter.com/count`（僅正式站 `https://peterkuo.github.io/schulte-chain/` 線上觸發）。
