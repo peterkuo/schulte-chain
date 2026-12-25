@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Schulte Chain — a minimalist offline Schulte table and 60-second endless number chain trainer with millisecond precision and PB history curve.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Schulte Chain">
+  <meta property="og:description" content="Minimalist offline Schulte table (3x3, 4x4, 5x5) and 60-second endless number chain trainer with millisecond precision and PB history curve.">
+  <title>Schulte Chain</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <strong class="app-title" data-text="appName">Schulte Chain</strong>
+        <small class="meta-line" dir="ltr"><span id="version">v001</span><span> · Beta</span><span class="author-by"> by TaiOne</span></small>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="play-column" aria-label="Training board">
+        <div class="controls-bar">
+          <div class="segmented" role="tablist" aria-label="Mode">
+            <button id="modeClassic" type="button" role="tab" aria-selected="true" data-text="modeClassic">Classic</button>
+            <button id="modeChain" type="button" role="tab" aria-selected="false" data-text="modeChain">Endless</button>
+          </div>
+          <div class="sub-controls">
+            <div id="sizeGroup" class="segmented segmented-size" role="group" aria-label="Grid size">
+              <button id="size3" type="button" aria-pressed="false" dir="ltr">3×3</button>
+              <button id="size4" type="button" aria-pressed="false" dir="ltr">4×4</button>
+              <button id="size5" type="button" aria-pressed="true" dir="ltr">5×5</button>
+            </div>
+            <div id="chainSpec" class="spec-badge" dir="ltr" hidden>4×4 · 60s</div>
+          </div>
+        </div>
+
+        <div class="hud" role="status" aria-live="off">
+          <div class="hud-cell">
+            <span class="hud-label" data-text="next">Next</span>
+            <output id="hudNext" class="hud-value hud-accent" dir="ltr">1</output>
+          </div>
+          <div class="hud-cell hud-cell-main">
+            <span id="hudTimeLabel" class="hud-label" data-text="time">Time</span>
+            <output id="hudTime" class="hud-value" dir="ltr">00.000</output>
+          </div>
+          <div class="hud-cell">
+            <span class="hud-label" data-text="best">Best</span>
+            <output id="hudBest" class="hud-value" dir="ltr">—</output>
+          </div>
+          <div class="hud-cell">
+            <span class="hud-label" data-text="errors">Err</span>
+            <output id="hudErrors" class="hud-value" dir="ltr">0</output>
+          </div>
+        </div>
+
+        <div class="board-stage">
+          <div id="board" class="board board-5" dir="ltr" role="group" aria-label="Number grid"></div>
+          <div id="resultSheet" class="result-sheet" hidden role="region" aria-live="polite" aria-labelledby="resultTitle">
+            <div class="result-head">
+              <span id="resultTitle" class="result-title" data-text="complete">Complete</span>
+              <span id="resultPbBadge" class="pb-badge" hidden data-text="newPb">New PB</span>
+            </div>
+            <output id="resultPrimary" class="result-primary" dir="ltr">00.000s</output>
+            <div class="result-meta">
+              <span id="resultDelta" class="result-delta" dir="ltr"></span>
+              <span id="resultSecondary" class="result-secondary" dir="ltr"></span>
+            </div>
+            <div class="result-actions">
+              <button id="playAgain" type="button" class="btn-primary" data-text="playAgain">Play again</button>
+              <button id="shareResult" type="button" class="btn-secondary">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>
+                <span data-text="shareResult">Share</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-footer">
+          <span id="boardHint" class="board-hint" data-text="tapStartClassic">Tap 1 to start</span>
+          <button id="restart" type="button" class="btn-quiet">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.7M4 4v4.7h4.7"/></svg>
+            <span data-text="restart">Restart</span>
+          </button>
+        </div>
+      </section>
+
+      <aside class="stats-panel" aria-labelledby="trendTitle">
+        <div class="stats-header">
+          <div class="stats-title-group">
+            <h2 id="trendTitle" class="stats-title" data-text="pbTrend">PB history</h2>
+            <span id="statsScope" class="stats-scope" dir="ltr">5×5</span>
+          </div>
+          <span id="statsCount" class="stats-count" dir="ltr">0</span>
+        </div>
+
+        <div class="chart-box">
+          <svg id="trendChart" class="trend-chart" viewBox="0 0 360 128" preserveAspectRatio="none" role="img" aria-label="Personal best history chart"></svg>
+          <p id="chartEmpty" class="chart-empty" data-text="chartEmpty">Finish a run to plot your curve.</p>
+          <div id="chartAxis" class="chart-axis" dir="ltr" hidden>
+            <span id="axisTop"></span>
+            <span id="axisDir"></span>
+            <span id="axisBottom"></span>
+          </div>
+        </div>
+
+        <div class="stats-summary">
+          <div class="summary-item">
+            <span class="summary-label" data-text="best">Best</span>
+            <output id="statBest" class="summary-value" dir="ltr">—</output>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label" data-text="avg5">Avg 5</span>
+            <output id="statAvg5" class="summary-value" dir="ltr">—</output>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label" data-text="latestRun">Last</span>
+            <output id="statLast" class="summary-value" dir="ltr">—</output>
+          </div>
+        </div>
+
+        <div class="stats-footer">
+          <button id="undoClear" type="button" class="btn-link" hidden data-text="undo">Undo</button>
+          <button id="clearHistory" type="button" class="btn-link btn-danger-quiet" data-text="clearHistory" disabled>Clear history</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <p id="errorText" data-text="unexpectedError">Something went wrong.</p>
+    <div class="error-actions">
+      <button id="errorReload" type="button" class="btn-secondary" data-text="reloadApp">Reload</button>
+      <button id="errorReset" type="button" class="btn-quiet" data-text="resetData">Reset data</button>
+    </div>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="button" aria-label="Close" formnovalidate>×</button>
+    </form>
+
+    <div class="share-box">
+      <button id="shareTool" type="button" class="btn-primary share-tool-btn">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>
+        <span data-text="shareTool">Share Schulte Chain</span>
+      </button>
+    </div>
+
+    <section class="prefs-section" aria-labelledby="prefsTitle">
+      <h3 id="prefsTitle" data-text="preferences">Preferences</h3>
+      <label class="pref-row" for="prefDim">
+        <span data-text="prefDim">Dim completed tiles in Classic</span>
+        <input id="prefDim" type="checkbox" checked>
+      </label>
+      <label class="pref-row" for="prefSound">
+        <span data-text="prefSound">Subtle tap sound</span>
+        <input id="prefSound" type="checkbox">
+      </label>
+      <label class="pref-row" for="prefVibrate">
+        <span data-text="prefVibrate">Touch vibration (mobile)</span>
+        <input id="prefVibrate" type="checkbox" checked>
+      </label>
+    </section>
+
+    <section class="guide-copy">
+      <h3 data-text="howToTitle">How to practice</h3>
+      <p id="helpClassicText"></p>
+      <p id="helpChainText"></p>
+      <p id="helpTipsText"></p>
+      <p id="helpPrivacyText"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="schulte-chain.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore other apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=schulte-chain&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>
