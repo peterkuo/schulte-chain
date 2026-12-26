@@ -8,6 +8,7 @@ import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
+const EXPECTED_RELEASE = (readFileSync(join(root, 'version.js'), 'utf8').match(/const RELEASE = '(v\d+)';/) || [])[1] || 'v001';
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -163,8 +164,8 @@ async function run() {
     }))()`);
     if (deskCheck.overflow) failures.push('[desktop] horizontal overflow');
     if (deskCheck.tiles !== 25) failures.push(`[desktop] expected 25 tiles initially, got ${deskCheck.tiles}`);
-    if (deskCheck.version !== 'v001' || !deskCheck.meta.includes('Beta') || !deskCheck.meta.includes('by TaiOne')) {
-      failures.push(`[desktop] unexpected meta-line: ${deskCheck.meta}`);
+    if (deskCheck.version !== EXPECTED_RELEASE || !deskCheck.meta.includes('Beta') || !deskCheck.meta.includes('by TaiOne')) {
+      failures.push(`[desktop] unexpected meta-line: ${deskCheck.meta} (expected ${EXPECTED_RELEASE})`);
     }
     if (deskCheck.helpMinH < 44) failures.push(`[desktop] #help height < 44: ${deskCheck.helpMinH}`);
     if (!deskCheck.feedbackHref.includes('app=schulte-chain')) failures.push('[desktop] feedback href missing app=schulte-chain');
@@ -184,13 +185,83 @@ async function run() {
         ok: true,
         sheetVisible: !document.getElementById('resultSheet').hidden,
         pbVisible: !document.getElementById('resultPbBadge').hidden,
+        restartHidden: document.getElementById('restart').hidden,
+        coolingLocked: document.getElementById('playAgain').disabled && document.getElementById('shareResult').disabled,
         count: document.getElementById('statsCount').textContent,
         hasSvgLineOrCircle: document.querySelectorAll('#trendChart circle').length === 1,
-        bestText: document.getElementById('hudBest').textContent
+        bestText: document.getElementById('hudBest').textContent,
+        statBest: document.getElementById('statBest').textContent,
+        statAvg5: document.getElementById('statAvg5').textContent,
+        statLast: document.getElementById('statLast').textContent
       };
     })()`);
+    const msRe = /^\d{2,}\.\d{3}s$/;
     if (!runResult.ok || !runResult.sheetVisible || !runResult.pbVisible || runResult.count !== '1' || !runResult.hasSvgLineOrCircle) {
       failures.push('[classic-3x3] run failed: ' + JSON.stringify(runResult));
+    }
+    if (!runResult.restartHidden) failures.push('[classic-3x3] #restart should be hidden while resultSheet is open');
+    if (!runResult.coolingLocked) failures.push('[classic-3x3] resultSheet buttons should be locked during 500ms cooldown');
+    if (!msRe.test(runResult.bestText) || !msRe.test(runResult.statBest) || !msRe.test(runResult.statAvg5) || !msRe.test(runResult.statLast)) {
+      failures.push('[classic-3x3] millisecond 3-decimal format mismatch: ' + JSON.stringify(runResult));
+    }
+
+    // Verify 500ms cooldown unlocks playAgain/shareResult
+    await new Promise(r => setTimeout(r, 560));
+    const afterCooldown = await cdp.eval(`({
+      playDisabled: document.getElementById('playAgain').disabled,
+      shareDisabled: document.getElementById('shareResult').disabled
+    })`);
+    if (afterCooldown.playDisabled || afterCooldown.shareDisabled) {
+      failures.push('[classic-3x3] resultSheet cooldown did not unlock after 500ms');
+    }
+
+    // Verify Clear -> Undo hidden when switching size/mode, and >30 records PB marker accuracy
+    const edgeCheck = await cdp.eval(`(() => {
+      // Seed 35 records where index 0 is fastest PB (1000ms) and last 30 are slower (2000ms+)
+      const recs = [{ value: 1000, errors: 0, ts: 1 }];
+      for (let i = 1; i < 35; i++) recs.push({ value: 2500 + (i % 5) * 100, errors: i % 2, ts: i + 1 });
+      const raw = JSON.parse(localStorage.getItem('schulte-chain.data'));
+      raw.records['classic-3'] = recs;
+      localStorage.setItem('schulte-chain.data', JSON.stringify(raw));
+      return true;
+    })()`);
+    if (edgeCheck) {
+      await navigate(srv.url, 1280, 800);
+      const chartCheck = await cdp.eval(`(() => {
+        const circles = [...document.querySelectorAll('#trendChart circle')];
+        const pbCircles = circles.filter(c => c.getAttribute('data-pb') === '1');
+        // Test clear -> undo -> switch size hides undo
+        document.getElementById('clearHistory').click();
+        document.getElementById('clearHistory').click();
+        const undoShown = !document.getElementById('undoClear').hidden;
+        document.getElementById('size4').click();
+        const undoHiddenAfterSwitch = document.getElementById('undoClear').hidden;
+        // Restore classic-3 with 1 record for subsequent persistence check
+        document.getElementById('size3').click();
+        return { count: circles.length, pbCount: pbCircles.length, undoShown, undoHiddenAfterSwitch };
+      })()`);
+      if (chartCheck.count !== 30 || chartCheck.pbCount !== 0) {
+        failures.push('[chart-30+] false PB marker when true PB is outside last 30: ' + JSON.stringify(chartCheck));
+      }
+      if (!chartCheck.undoShown || !chartCheck.undoHiddenAfterSwitch) {
+        failures.push('[undo-switch] undo button did not clear on size switch: ' + JSON.stringify(chartCheck));
+      }
+      // Re-seed 1 record for persistence check below
+      await cdp.eval(`(() => {
+        const raw = JSON.parse(localStorage.getItem('schulte-chain.data'));
+        raw.size = 3;
+        raw.records['classic-3'] = [{ value: 3456, errors: 0, ts: Date.now() }];
+        localStorage.setItem('schulte-chain.data', JSON.stringify(raw));
+      })()`);
+    }
+
+    // Verify deterministic seed deep link (#mode=classic&size=3&seed=A7K2)
+    await navigate(srv.url + '#mode=classic&size=3&seed=A7K2', 1280, 800);
+    const seedBoard1 = await cdp.eval(`[...document.querySelectorAll('#board .tile')].map(b => b.dataset.num).join(',')`);
+    await navigate(srv.url + '#mode=classic&size=3&seed=A7K2', 1280, 800);
+    const seedBoard2 = await cdp.eval(`[...document.querySelectorAll('#board .tile')].map(b => b.dataset.num).join(',')`);
+    if (!seedBoard1 || seedBoard1 !== seedBoard2) {
+      failures.push(`[seed] deterministic board mismatch: ${seedBoard1} vs ${seedBoard2}`);
     }
 
     // Reload and confirm localStorage persistence
@@ -234,11 +305,16 @@ async function run() {
     const mobCheck = await cdp.eval(`(() => {
       const board = document.getElementById('board').getBoundingClientRect();
       const tile = document.querySelector('#board .tile').getBoundingClientRect();
+      const segBtns = [...document.querySelectorAll('.segmented button')].filter(b => b.offsetParent !== null);
+      const minSegH = Math.min(...segBtns.map(b => Math.round(b.getBoundingClientRect().height)));
+      const minSegW = Math.min(...segBtns.map(b => Math.round(b.getBoundingClientRect().width)));
       return {
         overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
         boardBottom: Math.round(board.bottom),
         tileW: Math.round(tile.width),
         tileH: Math.round(tile.height),
+        minSegH,
+        minSegW,
         lang: document.documentElement.lang,
         title: document.title
       };
@@ -246,6 +322,7 @@ async function run() {
     if (mobCheck.overflow) failures.push('[mobile] horizontal overflow');
     if (mobCheck.boardBottom > 844) failures.push(`[mobile] board extends past fold: ${mobCheck.boardBottom}`);
     if (mobCheck.tileW < 44 || mobCheck.tileH < 44) failures.push(`[mobile] tile < 44px: ${mobCheck.tileW}x${mobCheck.tileH}`);
+    if (mobCheck.minSegH < 44 || mobCheck.minSegW < 44) failures.push(`[mobile] segmented button < 44px: ${mobCheck.minSegW}x${mobCheck.minSegH}`);
     if (mobCheck.lang !== 'zh-TW') failures.push(`[mobile] expected zh-TW, got ${mobCheck.lang}`);
 
     for (const loc of ['de', 'ar']) {

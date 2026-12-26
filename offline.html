@@ -31,7 +31,7 @@
   --radius: 14px;
   --tap-min: 44px;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
-  --top-gap: 40px;
+  --top-gap: 24px;
   font: 100%/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   background: var(--bg);
   color: var(--ink);
@@ -39,13 +39,13 @@
 
 @supports (height: 1svh) {
   :root {
-    --top-gap: clamp(32px, 4.5svh, 58px);
+    --top-gap: clamp(16px, 2.5svh, 36px);
   }
 }
 
 @media (max-height: 560px) {
   :root {
-    --top-gap: 20px;
+    --top-gap: 14px;
   }
 }
 
@@ -208,7 +208,7 @@ button:active:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   background: #e6e5db;
   border-radius: 12px;
   min-height: 44px;
@@ -216,9 +216,9 @@ button:active:not(:disabled) {
 
 .segmented button {
   min-width: 44px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 4px 12px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: transparent;
   font-size: 0.88rem;
   font-weight: 500;
@@ -273,7 +273,7 @@ button:active:not(:disabled) {
 /* Zero-jitter HUD */
 .hud {
   display: grid;
-  grid-template-columns: 0.82fr 1.48fr 1fr 0.7fr;
+  grid-template-columns: 0.78fr 1.42fr 1.12fr 0.68fr;
   gap: 8px;
   padding: 10px 12px;
   background: var(--surface);
@@ -430,6 +430,7 @@ button:active:not(:disabled) {
   background: var(--err-soft);
   border-color: var(--err);
   color: var(--err);
+  opacity: 1;
 }
 
 /* Result overlay sheet (stays inside locked board stage) */
@@ -583,6 +584,10 @@ button:active:not(:disabled) {
   justify-content: space-between;
   gap: 10px;
   min-height: 44px;
+}
+
+.board-footer button[hidden] {
+  display: none;
 }
 
 .board-hint {
@@ -740,11 +745,12 @@ button:active:not(:disabled) {
   display: none;
 }
 
-/* Toast (never shifts layout) */
+/* Toast (Top Layer via popover, never shifts layout) */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  inset: auto auto max(22px, env(safe-area-inset-bottom, 0px)) 50%;
+  margin: 0;
+  border: 0;
   transform: translateX(-50%);
   background: var(--ink);
   color: var(--surface);
@@ -752,7 +758,7 @@ button:active:not(:disabled) {
   border-radius: 999px;
   font-size: 0.88rem;
   font-weight: 500;
-  z-index: 40;
+  z-index: 60;
   pointer-events: none;
   max-width: calc(100vw - 32px);
   text-align: center;
@@ -1048,8 +1054,8 @@ pre {
     font-size: 0.82rem;
   }
   .segmented-size button {
-    padding: 4px 7px;
-    min-width: 42px;
+    padding: 4px 6px;
+    min-width: 44px;
     font-size: 0.8rem;
   }
   .spec-badge {
@@ -1077,7 +1083,7 @@ pre {
     <header class="topbar">
       <div class="brand-group">
         <strong class="app-title" data-text="appName">Schulte Chain</strong>
-        <small class="meta-line" dir="ltr"><span id="version">v001</span><span> · Beta</span><span class="author-by"> by TaiOne</span></small>
+        <small class="meta-line" dir="ltr"><span id="version">v002</span><span> · Beta</span><span class="author-by"> by TaiOne</span></small>
       </div>
       <div class="header-actions">
         <select id="language" aria-label="Language"></select>
@@ -1194,7 +1200,7 @@ pre {
     </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden></div>
 
   <div id="errorBanner" class="error-banner" role="alert" hidden>
     <p id="errorText" data-text="unexpectedError">Something went wrong.</p>
@@ -1211,7 +1217,7 @@ pre {
     </form>
 
     <div class="share-box">
-      <button id="shareTool" type="button" class="btn-primary share-tool-btn">
+      <button id="shareTool" type="button" class="btn-secondary share-tool-btn">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>
         <span data-text="shareTool">Share Schulte Chain</span>
       </button>
@@ -1272,7 +1278,7 @@ SOFTWARE.</pre></details>
     </footer>
   </dialog>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -2857,6 +2863,8 @@ const MAX_HISTORY = 50;
 const CHAIN_DURATION_MS = 60000;
 const CHAIN_SIZE = 4;
 const REFILL_DEBOUNCE_MS = 90;
+const RESULT_COOLDOWN_MS = 500;
+const SEED_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const CANONICAL_URL = 'https://peterkuo.github.io/schulte-chain/';
 
 // Language setup (follows webapp-kit priority order: ?lang -> saved -> primary browser -> en)
@@ -2955,16 +2963,51 @@ function saveData() {
 let data = loadData();
 let mode = data.mode;
 let size = data.size;
+let pendingSeed = null;
 
-// Apply one-time deep link fragment (#mode=chain&size=4) without overwriting saved preferences
+function normalizeSeed(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  return cleaned.length >= 2 ? cleaned : null;
+}
+
+function generateSeed() {
+  let out = '';
+  for (let i = 0; i < 4; i++) {
+    out += SEED_ALPHABET[Math.floor(Math.random() * SEED_ALPHABET.length)];
+  }
+  return out;
+}
+
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(a) {
+  return function () {
+    let t = (a += 0x6D2B79F5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Apply one-time deep link fragment (#mode=chain&size=4&seed=A7K2) without overwriting saved preferences
 function applyHashParams() {
   const raw = location.hash ? location.hash.slice(1) : '';
   if (!raw) return;
   const params = new URLSearchParams(raw);
   const hashMode = params.get('mode');
   const hashSize = Number(params.get('size'));
+  const hashSeed = normalizeSeed(params.get('seed'));
   if (hashMode === 'classic' || hashMode === 'chain') mode = hashMode;
   if (hashSize === 3 || hashSize === 4 || hashSize === 5) size = hashSize;
+  if (hashSeed) pendingSeed = hashSeed;
 }
 applyHashParams();
 
@@ -2986,6 +3029,9 @@ let clearArmed = false;
 let lastCleared = null;
 let undoTimer = 0;
 let lastResult = null;
+let currentSeed = '';
+let resultCooldownUntil = 0;
+let resultCooldownTimer = 0;
 let audioCtx = null;
 
 function isRunActive() {
@@ -3007,14 +3053,15 @@ function formatMs(ms) {
   return String(totalSec).padStart(2, '0') + '.' + String(rem).padStart(3, '0');
 }
 
-function formatSecondsCompact(ms) {
-  return (Math.max(0, ms) / 1000).toFixed(ms >= 100000 ? 1 : 2) + 's';
+function formatSecondsMs(ms) {
+  return formatMs(ms) + 's';
 }
 
-function shuffleNumbers(n) {
+function shuffleNumbers(n, seedStr) {
   const arr = Array.from({ length: n }, (_, i) => i + 1);
+  const rng = seedStr ? mulberry32(hashSeed(seedStr)) : Math.random;
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     const tmp = arr[i];
     arr[i] = arr[j];
     arr[j] = tmp;
@@ -3077,14 +3124,25 @@ function pulseVibrate(pattern) {
   } catch {}
 }
 
-// Toast (non-shifting, ~1.8s)
+// Toast (Top Layer via popover, non-shifting, ~1.8s)
 function showToast(text, duration = 1800) {
   const node = el('toast');
   if (!node) return;
   clearTimeout(toastTimer);
   node.textContent = text;
   node.hidden = false;
+  try {
+    if (typeof node.showPopover === 'function') {
+      if (node.matches(':popover-open')) node.hidePopover();
+      node.showPopover();
+    }
+  } catch {}
   toastTimer = setTimeout(() => {
+    try {
+      if (typeof node.hidePopover === 'function' && node.matches(':popover-open')) {
+        node.hidePopover();
+      }
+    } catch {}
     node.hidden = true;
   }, duration);
 }
@@ -3166,7 +3224,7 @@ function updateHud() {
       ? formatMs(Math.max(0, CHAIN_DURATION_MS - elapsedMs))
       : formatMs(elapsedMs);
   }
-  el('hudBest').textContent = best === null ? '—' : (mode === 'chain' ? String(best) : formatSecondsCompact(best));
+  el('hudBest').textContent = best === null ? '—' : (mode === 'chain' ? String(best) : formatSecondsMs(best));
   el('hudErrors').textContent = String(errors);
 
   if (phase === 'idle') {
@@ -3183,7 +3241,7 @@ function buildBoard() {
   const n = currentGridSize();
   const total = n * n;
   board.className = 'board board-' + n;
-  boardValues = shuffleNumbers(total);
+  boardValues = shuffleNumbers(total, currentSeed);
   tileButtons = [];
   board.textContent = '';
 
@@ -3216,9 +3274,20 @@ function buildBoard() {
   }
 }
 
+function clearResultCooldown() {
+  clearTimeout(resultCooldownTimer);
+  resultCooldownTimer = 0;
+  resultCooldownUntil = 0;
+  const playBtn = el('playAgain');
+  const shareBtn = el('shareResult');
+  if (playBtn) playBtn.disabled = false;
+  if (shareBtn) shareBtn.disabled = false;
+}
+
 function resetRun() {
   stopLoop();
   clearTileEffects();
+  clearResultCooldown();
   phase = 'idle';
   target = 1;
   errors = 0;
@@ -3227,7 +3296,10 @@ function resetRun() {
   lastRefillIdx = -1;
   lastRefillAt = 0;
   lastResult = null;
+  currentSeed = pendingSeed || generateSeed();
+  pendingSeed = null;
   el('resultSheet').hidden = true;
+  el('restart').hidden = false;
   updateModeControls();
   buildBoard();
   updateHud();
@@ -3328,9 +3400,9 @@ function finishRun() {
     saveData();
   }
 
-  lastResult = { mode, size, value, prevBest, errors, isNewPb };
+  lastResult = { mode, size, value, prevBest, errors, isNewPb, seed: currentSeed };
   updateHud();
-  renderResultSheet();
+  renderResultSheet(true);
   renderStats();
   if (mode === 'chain') {
     playTone('finish');
@@ -3338,10 +3410,11 @@ function finishRun() {
   }
 }
 
-function renderResultSheet() {
+function renderResultSheet(startCooldown = false) {
   const sheet = el('resultSheet');
   if (!lastResult) {
     sheet.hidden = true;
+    el('restart').hidden = false;
     return;
   }
   const t = dict();
@@ -3351,7 +3424,7 @@ function renderResultSheet() {
   el('resultPbBadge').textContent = t.newPb;
   el('resultPrimary').textContent = isChain
     ? String(lastResult.value)
-    : formatMs(lastResult.value) + 's';
+    : formatSecondsMs(lastResult.value);
 
   const deltaNode = el('resultDelta');
   deltaNode.classList.remove('is-better');
@@ -3370,10 +3443,10 @@ function renderResultSheet() {
   } else {
     const diff = lastResult.value - lastResult.prevBest;
     if (diff < 0) {
-      deltaNode.textContent = '-' + formatMs(Math.abs(diff)) + 's';
+      deltaNode.textContent = '-' + formatSecondsMs(Math.abs(diff));
       deltaNode.classList.add('is-better');
     } else if (diff > 0) {
-      deltaNode.textContent = '+' + formatMs(diff) + 's';
+      deltaNode.textContent = '+' + formatSecondsMs(diff);
     } else {
       deltaNode.textContent = t.tiedBest;
     }
@@ -3387,7 +3460,26 @@ function renderResultSheet() {
   }
 
   sheet.hidden = false;
-  el('playAgain').focus({ preventScroll: true });
+  el('restart').hidden = true;
+
+  if (startCooldown) {
+    clearTimeout(resultCooldownTimer);
+    resultCooldownUntil = performance.now() + RESULT_COOLDOWN_MS;
+    el('playAgain').disabled = true;
+    el('shareResult').disabled = true;
+    resultCooldownTimer = setTimeout(() => {
+      resultCooldownUntil = 0;
+      resultCooldownTimer = 0;
+      if (phase === 'finished') {
+        el('playAgain').disabled = false;
+        el('shareResult').disabled = false;
+        el('playAgain').focus({ preventScroll: true });
+      }
+    }, RESULT_COOLDOWN_MS);
+  } else if (performance.now() >= resultCooldownUntil) {
+    el('playAgain').disabled = false;
+    el('shareResult').disabled = false;
+  }
 }
 
 // Pure inline SVG PB history curve
@@ -3408,12 +3500,12 @@ function renderStats() {
 
   const formatMetric = v => {
     if (v === null) return '—';
-    return isChain ? String(Math.round(v * 10) / 10) : formatSecondsCompact(v);
+    return isChain ? String(Math.round(v * 10) / 10) : formatSecondsMs(v);
   };
 
-  el('statBest').textContent = best === null ? '—' : (isChain ? String(best) : formatSecondsCompact(best));
+  el('statBest').textContent = best === null ? '—' : (isChain ? String(best) : formatSecondsMs(best));
   el('statAvg5').textContent = formatMetric(avg5);
-  el('statLast').textContent = last === null ? '—' : (isChain ? String(last) : formatSecondsCompact(last));
+  el('statLast').textContent = last === null ? '—' : (isChain ? String(last) : formatSecondsMs(last));
 
   const clearBtn = el('clearHistory');
   clearBtn.disabled = records.length === 0;
@@ -3434,10 +3526,12 @@ function renderStats() {
   empty.hidden = true;
   axis.hidden = false;
 
-  const slice = records.slice(-30);
+  const sliceStart = Math.max(0, records.length - 30);
+  const prior = records.slice(0, sliceStart);
+  const slice = records.slice(sliceStart);
   const values = slice.map(r => r.value);
-  const minV = Math.min(...values);
-  const maxV = Math.max(...values);
+  const minV = Math.min(...values, best);
+  const maxV = Math.max(...values, best);
   const span = Math.max(1, maxV - minV);
   const W = 360;
   const H = 128;
@@ -3493,32 +3587,43 @@ function renderStats() {
     }));
   }
 
-  // Run markers
-  let runningBest = isChain ? -Infinity : Infinity;
+  // Run markers (solid = 0-error clean run, hollow = run with errors; gold = true historical PB)
+  let runningBest = prior.length ? getBestValue(prior) : (isChain ? -Infinity : Infinity);
   slice.forEach((r, i) => {
     const isPb = isChain ? r.value > runningBest : r.value < runningBest;
     if (isPb) runningBest = r.value;
     const isLatest = i === slice.length - 1;
+    const isClean = (r.errors || 0) === 0;
+    const strokeColor = isPb ? '#8f6c2b' : '#345747';
+    const fillColor = isClean ? strokeColor : '#fffef9';
     svg.append(make('circle', {
       cx: xOf(i).toFixed(1),
       cy: yOf(r.value).toFixed(1),
       r: isLatest ? 4.5 : (isPb ? 3.5 : 2.5),
-      fill: isPb ? '#8f6c2b' : (isLatest ? '#345747' : '#fffef9'),
-      stroke: isPb ? '#8f6c2b' : '#345747',
-      'stroke-width': isLatest ? 2 : 1.5
+      fill: fillColor,
+      stroke: strokeColor,
+      'stroke-width': isLatest ? 2 : 1.5,
+      'data-pb': isPb ? '1' : '0',
+      'data-clean': isClean ? '1' : '0'
     }));
   });
 
-  el('axisTop').textContent = isChain ? String(maxV) : formatSecondsCompact(maxV);
+  el('axisTop').textContent = isChain ? String(maxV) : formatSecondsMs(maxV);
   el('axisDir').textContent = isChain ? t.higherBetter : t.fasterLower;
-  el('axisBottom').textContent = isChain ? String(minV) : formatSecondsCompact(minV);
+  el('axisBottom').textContent = isChain ? String(minV) : formatSecondsMs(minV);
 }
 
 // Share helpers (R053: tool share in Help top + score share on Result sheet)
-function toolShareUrl() {
+function toolShareUrl(options) {
   const lang = activeLang();
   const params = new URLSearchParams({ lang });
-  return CANONICAL_URL + '?' + params.toString();
+  const hash = new URLSearchParams();
+  const shareMode = options && options.mode ? options.mode : mode;
+  const shareSize = options && options.size ? options.size : size;
+  hash.set('mode', shareMode);
+  if (shareMode === 'classic') hash.set('size', String(shareSize));
+  if (options && options.seed) hash.set('seed', options.seed);
+  return CANONICAL_URL + '?' + params.toString() + '#' + hash.toString();
 }
 
 async function copyText(text) {
@@ -3565,12 +3670,13 @@ function handleShareTool() {
 }
 
 function handleShareResult() {
+  if (performance.now() < resultCooldownUntil) return;
   if (!lastResult) return handleShareTool();
   const t = dict();
   const scope = lastResult.mode === 'chain' ? '4×4 · 60s' : lastResult.size + '×' + lastResult.size;
   const score = lastResult.mode === 'chain'
     ? String(lastResult.value)
-    : formatMs(lastResult.value) + 's';
+    : formatSecondsMs(lastResult.value);
   const pbTag = lastResult.isNewPb ? ' (' + t.newPb + ')' : '';
   const summary = fmt(t.shareResultText, {
     app: t.appName,
@@ -3581,7 +3687,7 @@ function handleShareResult() {
   return sharePayload({
     title: t.appName,
     text: summary,
-    url: toolShareUrl()
+    url: toolShareUrl({ mode: lastResult.mode, size: lastResult.size, seed: lastResult.seed })
   });
 }
 
@@ -3621,12 +3727,17 @@ function handleClearHistory() {
   showToast(dict().historyCleared);
 }
 
+function clearUndoState() {
+  lastCleared = null;
+  clearTimeout(undoTimer);
+  const btn = el('undoClear');
+  if (btn) btn.hidden = true;
+}
+
 function handleUndoClear() {
   if (!lastCleared) return;
   data.records[lastCleared.key] = lastCleared.records.slice();
-  lastCleared = null;
-  clearTimeout(undoTimer);
-  el('undoClear').hidden = true;
+  clearUndoState();
   saveData();
   updateHud();
   renderStats();
@@ -3636,6 +3747,7 @@ function handleUndoClear() {
 function switchMode(nextMode) {
   if (mode === nextMode) return;
   disarmClear();
+  clearUndoState();
   mode = nextMode;
   data.mode = nextMode;
   saveData();
@@ -3645,6 +3757,7 @@ function switchMode(nextMode) {
 function switchSize(nextSize) {
   if (mode !== 'classic' || size === nextSize) return;
   disarmClear();
+  clearUndoState();
   size = nextSize;
   data.size = nextSize;
   saveData();
@@ -3714,7 +3827,10 @@ el('size3').onclick = () => switchSize(3);
 el('size4').onclick = () => switchSize(4);
 el('size5').onclick = () => switchSize(5);
 el('restart').onclick = resetRun;
-el('playAgain').onclick = resetRun;
+el('playAgain').onclick = () => {
+  if (performance.now() < resultCooldownUntil) return;
+  resetRun();
+};
 el('shareResult').onclick = handleShareResult;
 el('shareTool').onclick = handleShareTool;
 el('clearHistory').onclick = handleClearHistory;
@@ -3766,6 +3882,10 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     resetRun();
   } else if (!helpDialog.open && phase === 'finished' && (e.key === 'Enter' || e.key === ' ')) {
+    if (performance.now() < resultCooldownUntil) {
+      e.preventDefault();
+      return;
+    }
     if (tag !== 'button' && tag !== 'a') {
       e.preventDefault();
       resetRun();

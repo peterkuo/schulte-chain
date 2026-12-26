@@ -28,7 +28,7 @@
     <header class="topbar">
       <div class="brand-group">
         <strong class="app-title" data-text="appName">Schulte Chain</strong>
-        <small class="meta-line" dir="ltr"><span id="version">v001</span><span> · Beta</span><span class="author-by"> by TaiOne</span></small>
+        <small class="meta-line" dir="ltr"><span id="version">v002</span><span> · Beta</span><span class="author-by"> by TaiOne</span></small>
       </div>
       <div class="header-actions">
         <select id="language" aria-label="Language"></select>
@@ -145,7 +145,7 @@
     </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden></div>
 
   <div id="errorBanner" class="error-banner" role="alert" hidden>
     <p id="errorText" data-text="unexpectedError">Something went wrong.</p>
@@ -162,7 +162,7 @@
     </form>
 
     <div class="share-box">
-      <button id="shareTool" type="button" class="btn-primary share-tool-btn">
+      <button id="shareTool" type="button" class="btn-secondary share-tool-btn">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>
         <span data-text="shareTool">Share Schulte Chain</span>
       </button>
