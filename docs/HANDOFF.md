@@ -62,3 +62,5 @@
 ## 已知限制與下一步
 - 鎖屏或切換背景會暫停瀏覽器繪製與計時幀更新；無限接龍切回前景時會以 `performance.now()` 立即追上並結束逾期回合。
 - 轉正（移除 `Beta` 標記）前建議經作者實機試玩微調動畫手感與字級比例。
+
+- 2026-12-27 (v003): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
