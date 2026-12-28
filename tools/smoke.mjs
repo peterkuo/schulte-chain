@@ -1,4 +1,4 @@
-// Lightweight project-specific headless smoke test using Node 22+ WebSocket & Edge/Chrome CDP.
+// Lightweight project-specific headless smoke test using Node 22+ WebSocket & Chrome CDP.
 // Run via: node tools/smoke.mjs
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -22,8 +22,6 @@ const MIME = {
 function findBrowser() {
   const candidates = process.platform === 'win32'
     ? [
-        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
         'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
         'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'
       ]
@@ -116,7 +114,7 @@ async function waitForEndpoint(port) {
 
 async function run() {
   const browser = findBrowser();
-  if (!browser) throw Error('No headless Edge/Chrome found');
+  if (!browser) throw Error('No headless Chrome found');
   const srv = await startServer();
   const profile = mkdtempSync(join(tmpdir(), 'schulte-smoke-'));
   const port = 9300 + Math.floor(Math.random() * 500);
