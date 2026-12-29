@@ -19,14 +19,19 @@ const MIME = {
   '.svg': 'image/svg+xml'
 };
 
+// CI installs its own Chromium. Keep local Chrome discovery and explicit overrides.
+const ciChrome = process.platform === 'linux' && process.env.GITHUB_ACTIONS === 'true'
+  ? (await import('playwright')).chromium.executablePath() : null;
+
 function findBrowser() {
+  if (process.env.WEBAPP_BROWSER) return process.env.WEBAPP_BROWSER;
+  if (ciChrome) return ciChrome;
   const candidates = process.platform === 'win32'
     ? [
         'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
         'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'
       ]
     : [
-        '/usr/bin/microsoft-edge',
         '/usr/bin/google-chrome',
         '/usr/bin/chromium'
       ];
@@ -119,7 +124,7 @@ async function run() {
   const profile = mkdtempSync(join(tmpdir(), 'schulte-smoke-'));
   const port = 9300 + Math.floor(Math.random() * 500);
   const proc = spawn(browser, [
-    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+    '--headless=new', ...(ciChrome ? ['--no-sandbox'] : []), '--disable-gpu', '--disable-dev-shm-usage',
     '--remote-debugging-port=' + port, '--user-data-dir=' + profile, 'about:blank'
   ], { stdio: 'ignore' });
   const failures = [];
